@@ -1,0 +1,10 @@
+*.pdf
+pdfs/
+data/
+extracted_images/
+logs/
+RUN_RECEIPTS.log
+AUDIT_REPORT.txt
+__pycache__/
+*.pyc
+.venv/

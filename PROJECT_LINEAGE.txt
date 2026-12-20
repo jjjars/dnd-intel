@@ -1,0 +1,42 @@
+========================================================================
+DND-INTEL — ARCHITECTURAL LINEAGE & REUSED PATTERNS
+========================================================================
+
+1. FROM: Epstein Intel (Phase 2)
+------------------------------------------------------------------------
+* Deterministic Multi-Stage Ingestion (No LLMs in the loop):
+  - Native PDF extraction via PyMuPDF (pymupdf/fitz) into SQLite + FTS5.
+  - Line/block coordinate auditing (x0, y0, x1, y1) to filter footers
+    and separate narrative columns from tables.
+  - Image extraction + bounding-box association (picture_index), with
+    splash-page rasterization fallback for image-only title pages.
+  - GPU visual-semantic tagging via OpenCLIP (ViT-B-32) to cross-tie
+    extracted artwork with document text records.
+  - Stage-by-stage wall-clock timing & deterministic audit receipts.
+
+2. FROM: zim-knowledge-router
+------------------------------------------------------------------------
+* Hybrid FTS5 + Dense GPU Vector Retrieval (RTX 4060):
+  - Two-stage search: SQLite FTS5 BM25 lexical retrieval + dense cosine
+    re-ranking using BAAI/bge-small-en-v1.5 (fp16 inference, float32
+    BLOB storage in SQLite).
+  - Semantic cross-links between related sections (e.g., linking Class
+    features -> Spells -> Combat Rules -> Equipment).
+
+3. FROM: leap-capsule & tavern-lite
+------------------------------------------------------------------------
+* Lightweight Local Web & Terminal UI:
+  - Single-file Python server.py with zero-JS semantic HTML support
+    (compatible with both desktop browsers and Lynx).
+  - On-demand local neural narration via existing Docker containers
+    (kokoro-tts :8880 / piper-tts :8890) once sections are cleaned.
+========================================================================
+
+4. FROM: Epstein Intel (Phase 1 — epstein_portable: H.R.4405 vs H.R.9694)
+------------------------------------------------------------------------
+* Release-to-Release SHA-256 Diffing & Delta Receipts:
+  - Tracks file-level and section-level SHA-256 hashes in SQLite so
+    adding new books or revised editions detects exact ADDED, MODIFIED,
+    and UNCHANGED sections/images, logs character/page deltas to
+    RUN_RECEIPTS.log, and marks only changed rows for GPU re-embedding.
+========================================================================
