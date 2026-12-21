@@ -146,8 +146,8 @@ def render_narrative_html(narr_text, book_id=1):
             out.append(f'<div class="blk-h1">{esc}</div>')
         elif re.match(r'^[A-Z][A-Z0-9\s\x27\-\?]{3,}$', p) and len(p) <= 60:
             out.append(f'<div class="blk-h2">{esc}</div>')
-        elif p.startswith("e ") and (" e " in p or p.count("e ") >= 2):
-            items = [it.strip() for it in re.split(r'(?:^|\s+)e\s+', p) if it.strip()]
+        elif (p.startswith("e ") or p.startswith("* ")) and (" e " in p or p.count("e ") >= 2):
+            items = [it.strip() for it in re.split(r'(?:^\*\s+|^e\s+|\s+e\s+)', p) if it.strip()]
             for it in items:
                 out.append(f'<div class="blk-bullet"><span class="b-gem">&#9670;</span> {html.escape(it)}</div>')
             continue
@@ -158,6 +158,7 @@ def render_narrative_html(narr_text, book_id=1):
             esc = re.sub(r'(?<=[.:])\s+([A-Z][a-zA-Z\x27\-]+(?:\s+[A-Z][a-zA-Z\x27\-]+){0,3}\.)(\s+)(?=[A-Z])', r'</p><p><span class="t-term">\1</span>\2', esc)
             esc = re.sub(r'^([A-Z][A-Z0-9\s\x27\-\?]{3,}?)(?=\s+[A-Z][a-z])', r'<span class="t-h2">\1</span>', esc)
             esc = re.sub(r'^((?:Step|LEVEL)\s+\d+:\s*[^.:]+[:.])(\s*)', r'<span class="t-h3">\1</span>\2', esc)
+            esc = re.sub(r'^(\d+(?:st|nd|rd|th)-level\s+[a-zA-Z\s]+feature)(\s*)', r'<span class="t-h3">\1</span>\2', esc)
             esc = re.sub(r'^([A-Z][a-zA-Z\x27\-]+(?:\s+[A-Z][a-zA-Z\x27\-]+){0,3}\.)(\s+)', r'<span class="t-term">\1</span>\2', esc)
             esc = re.sub(r'(?<=[.!?])\s+([A-Z][a-z]+(?:\s+\([^)]+\))?:)\s+', r'</p><p><strong style="color:#f5c26b;">\1</strong> ', esc)
             esc = re.sub(r'^([A-Z][a-z]+(?:\s+\([^)]+\))?:)(\s+)', r'<strong style="color:#f5c26b;">\1</strong>\2', esc)
