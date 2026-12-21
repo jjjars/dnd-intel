@@ -158,6 +158,7 @@ def render_narrative_html(narr_text, book_id=1):
             esc = re.sub(r'(?<=[.:])\s+([A-Z][a-zA-Z\x27\-]+(?:\s+[A-Z][a-zA-Z\x27\-]+){0,3}\.)(\s+)(?=[A-Z])', r'</p><p><span class="t-term">\1</span>\2', esc)
             esc = re.sub(r'^([A-Z][A-Z0-9\s\x27\-\?]{3,}?)(?=\s+[A-Z][a-z])', r'<span class="t-h2">\1</span>', esc)
             esc = re.sub(r'^((?:Step|LEVEL)\s+\d+:\s*[^.:]+[:.])(\s*)', r'<span class="t-h3">\1</span>\2', esc)
+            esc = re.sub(r'^([A-Z][A-Z0-9\s\x27\-]{3,}?)\s+(\d+(?:st|nd|rd|th)-level\s+[a-zA-Z\s]+feature)\s+', r'<span class="t-h2">\1</span> <span class="t-h3">\2</span> ', esc)
             esc = re.sub(r'^(\d+(?:st|nd|rd|th)-level\s+[a-zA-Z\s]+feature)(\s*)', r'<span class="t-h3">\1</span>\2', esc)
             esc = re.sub(r'^([A-Z][a-zA-Z\x27\-]+(?:\s+[A-Z][a-zA-Z\x27\-]+){0,3}\.)(\s+)', r'<span class="t-term">\1</span>\2', esc)
             esc = re.sub(r'(?<=[.!?])\s+([A-Z][a-z]+(?:\s+\([^)]+\))?:)\s+', r'</p><p><strong style="color:#f5c26b;">\1</strong> ', esc)
