@@ -30,6 +30,20 @@ CLIP_MODEL.eval()
 CLIP_TOKENIZER = open_clip.get_tokenizer("ViT-B-32")
 print(f"Grimoire models warm on {DEVICE} in {time.perf_counter() - t0:.2f}s. Listening on http://0.0.0:{PORT}")
 
+def short_book_name(title):
+    t = title or ""
+    if "Players Handbook" in t:
+        return "2024 PHB"
+    if "Dungeon Masters Guide" in t:
+        return "2024 DMG"
+    if "Tasha" in t:
+        return "Tasha's Cauldron"
+    if "Xanathar" in t:
+        return "Xanathar's Guide"
+    if "Monster" in t:
+        return "Monster Manual"
+    return t[:22]
+
 def get_db():
     conn = sqlite3.connect(f"file:{DB_PATH}?mode=ro", uri=True)
     conn.row_factory = sqlite3.Row
@@ -74,6 +88,7 @@ def render_narrative_html(narr_text, book_id=1):
         p = re.sub(r'^T?\s*HIS\s+CHAPT\s*ER\b', 'THIS CHAPTER', p)
         p = p.replace("Crimin?.l", "Criminal").replace("M-rr.h:mt.", "Merchant").replace("Wnyfarer", "Wayfarer").replace("Enterta.,ner", "Entertainer").replace("Nub(c", "Noble")
         p = re.sub(r'^HARACTER\b', 'A CHARACTER', p)
+        p = re.sub(r'^HEN\s+YOU\s+MAKE\b', 'WHEN YOU MAKE', p)
         p = re.sub(r'^HE\s+(?=[A-Z]{2,})', 'THE ', p)
 
         # Book-specific cleanup: Book 1 (Digital PHB) vs Book 2 (OCR DMG)
@@ -131,6 +146,11 @@ def render_narrative_html(narr_text, book_id=1):
             out.append(f'<div class="blk-h1">{esc}</div>')
         elif re.match(r'^[A-Z][A-Z0-9\s\x27\-\?]{3,}$', p) and len(p) <= 60:
             out.append(f'<div class="blk-h2">{esc}</div>')
+        elif p.startswith("e ") and (" e " in p or p.count("e ") >= 2):
+            items = [it.strip() for it in re.split(r'(?:^|\s+)e\s+', p) if it.strip()]
+            for it in items:
+                out.append(f'<div class="blk-bullet"><span class="b-gem">&#9670;</span> {html.escape(it)}</div>')
+            continue
         elif p.startswith("+ ") or p.startswith("• "):
             clean_b = re.sub(r'^[+•]\s*', '', esc, count=1)
             out.append(f'<div class="blk-bullet"><span class="b-gem">&#9670;</span> {clean_b}</div>')
@@ -182,7 +202,7 @@ def run_search(q, top_k=8):
         vec = np.frombuffer(r["embedding"], dtype=np.float32)
         cos = float(np.dot(q_vec, vec))
         hybrid = cos + (0.06 if r["section_id"] in fts_hits else 0.0)
-        short_book = "2024 PHB" if "Players Handbook" in r["title"] else "2024 DMG"
+        short_book = short_book_name(r["title"])
         secs.append((hybrid, cos, r["book_id"], short_book, r["page_num"], r["chapter"], r["section_title"], r["narrative_text"], r["tables_text"]))
     secs.sort(key=lambda x: x[0], reverse=True)
 
@@ -199,7 +219,7 @@ def run_search(q, top_k=8):
         imgs_by_page.setdefault((r["book_id"], r["page_num"]), []).append((rel_img, r["image_type"]))
         vec = np.frombuffer(r["clip_embedding"], dtype=np.float32)
         cos = float(np.dot(clip_q, vec))
-        short_book = "2024 PHB" if "Players Handbook" in r["title"] else "2024 DMG"
+        short_book = short_book_name(r["title"])
         imgs.append((cos, r["book_id"], short_book, r["page_num"], r["chapter"], r["section_title"], r["image_type"], rel_img))
     imgs.sort(key=lambda x: x[0], reverse=True)
 
@@ -593,7 +613,7 @@ class DndHandler(BaseHTTPRequestHandler):
             if not sec:
                 self.send_error(404)
                 return
-            short_book = "2024 PHB" if "Players Handbook" in sec["title"] else "2024 DMG"
+            short_book = short_book_name(sec["title"])
             prev_link = f'<a class="pill" href="/page?book={bid}&p={pnum-1}">&larr; Folio {pnum-1}</a>' if pnum > 1 else ""
             next_link = f'<a class="pill" href="/page?book={bid}&p={pnum+1}">Folio {pnum+1} &rarr;</a>' if pnum < sec["total_pages"] else ""
             pdf_link = f'<a class="pill pill-pdf" href="/pdf/{bid}#page={pnum}" target="_blank">Open Original PDF (p.{pnum}) &#8599;</a>'
@@ -665,6 +685,16 @@ class DndHandler(BaseHTTPRequestHandler):
             for r in chaps_dmg:
                 out.append(f'<a class="pill" href="/page?book=2&p={r["p"]}">p.{r["p"]} &bull; {html.escape(r["chapter"])}</a>')
             out.append('</div></div></div>')
+
+            conn2 = get_db()
+            extra_books = conn2.execute("SELECT book_id, title FROM books WHERE book_id > 2 ORDER BY book_id").fetchall()
+            for eb in extra_books:
+                eb_chaps = conn2.execute("SELECT chapter, MIN(page_num) as p FROM sections WHERE book_id=? GROUP BY chapter ORDER BY p", (eb["book_id"],)).fetchall()
+                out.append(f'<div class="card" style="margin-top:16px;"><h3><i class="ra ra-cauldron"></i> {html.escape(short_book_name(eb["title"]))} Chapters</h3><div>')
+                for r in eb_chaps:
+                    out.append(f'<a class="pill" href="/page?book={eb["book_id"]}&p={r["p"]}">p.{r["p"]} &bull; {html.escape(r["chapter"] or "Page " + str(r["p"]))}</a>')
+                out.append('</div></div>')
+            conn2.close()
 
             out.append('</div></body></html>')
             self.send_html("\n".join(out))
